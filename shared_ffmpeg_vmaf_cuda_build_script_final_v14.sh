@@ -56,13 +56,13 @@ export LIBRARY_PATH="/usr/local/lib:${CUDA_PATH}/targets/x86_64-linux/lib"
 
 # --- 3. THE "POISON" FIX (CRITICAL - Reversible version) ---
 echo "Applying NVENC stub fix (renaming toolkit stubs to .bak)..."
-for f in $(find "${CUDA_PATH}/targets/x86_64-linux/lib" -name 'libnvidia-encode.so*' 2>/dev/null); do
+for f in $(find "${CUDA_PATH}/targets/x86_64-linux/lib" -name 'libnvidia-encode.so*' ! -name '*.bak' 2>/dev/null); do
     if [ -f "$f" ] && [ ! -L "$f" ]; then
         sudo mv -f "$f" "$f.bak" 2>/dev/null || true
         echo "  Renamed: $f → $f.bak"
     fi
 done
-for f in $(find "${CUDA_PATH}/lib64" -name 'libnvidia-encode.so*' 2>/dev/null); do
+for f in $(find "${CUDA_PATH}/lib64" -name 'libnvidia-encode.so*' ! -name '*.bak' 2>/dev/null); do
     if [ -f "$f" ] && [ ! -L "$f" ]; then
         sudo mv -f "$f" "$f.bak" 2>/dev/null || true
     fi

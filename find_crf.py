@@ -262,7 +262,8 @@ def find_optimal_quality_param(input_file, target_vmaf, encoder, preset,
     low_param = min_quality_param if min_quality_param is not None else encoder_qp_info['min']
     high_param = max_quality_param if max_quality_param is not None else encoder_qp_info['max']
     
-    best_param = high_param # Initialize with the lowest quality setting (highest QP/CRF)
+    best_param = None # Highest QP/CRF measured so far that meets the target (None = not found yet)
+    closest = None    # (score, param) of the best-scoring attempt, reported if the target is never met
 
     with tempfile.TemporaryDirectory() as temp_dir:
         ref_path = os.path.join(temp_dir, "reference_sample.mp4")
@@ -396,9 +397,11 @@ def find_optimal_quality_param(input_file, target_vmaf, encoder, preset,
                     break
                 continue
 
+            if closest is None or vmaf_score > closest[0]:
+                closest = (vmaf_score, current_param)
+
             if vmaf_score >= target_vmaf:
-                if current_param < best_param or best_param == high_param: # Use high_param here (initial value of best_param)
-                     best_param = current_param # Update if a higher quality (lower param) setting meets the target
+                best_param = current_param # The search only moves up after a success, so this is always the highest so far
                 print(f"Score {vmaf_score:.2f} >= {target_vmaf}. Trying higher {quality_flag} to reduce bitrate.")
                 low_param = current_param + 1 # Try higher param (lower quality)
             else: # vmaf_score < target_vmaf
@@ -409,7 +412,15 @@ def find_optimal_quality_param(input_file, target_vmaf, encoder, preset,
                 print("\nSearch range collapsed. Concluding search.")
                 break
 
+        else:
+            print(f"\nWarning: stopped after {max_iterations} iterations before the search was finished. A better value may exist.")
+
         print("\n--- Search Complete ---")
+        if best_param is None:
+            if closest is None:
+                print("No VMAF score could be measured, so there is no result.")
+            else:
+                print(f"Best score measured: {closest[0]:.2f} at {quality_flag} {closest[1]}.")
         return best_param, quality_flag # Return both the optimal param and its flag
 
 def main():
@@ -503,6 +514,11 @@ def main():
         args.save_frames_to, # Pass the new argument
         args.save_samples_to # Pass the new argument
     )
+
+    if optimal_param is None:
+        print(f"\nNo tested {quality_flag_final.strip('-').upper()} value reached a VMAF score of {args.target_vmaf}.")
+        print("Try a lower --target-vmaf, a lower --min-quality-param or a slower preset.")
+        sys.exit(1)
 
     print(f"\n🎉 Optimal {quality_flag_final.strip('-').upper()} found: {optimal_param}")
     print(f"This value is the best estimate to achieve a VMAF score of ~{args.target_vmaf}.")

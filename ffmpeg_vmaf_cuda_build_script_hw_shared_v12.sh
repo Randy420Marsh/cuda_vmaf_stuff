@@ -43,11 +43,17 @@ export PATH="${CUDA_PATH}/bin:${PATH}"
 export LIBRARY_PATH="/usr/local/lib:${CUDA_PATH}/targets/x86_64-linux/lib"
 
 # --- 3. THE "POISON" FIX (CRITICAL) ---
-# We must remove the broken NVENC stubs from the CUDA 13.1 toolkit
+# We must move the broken NVENC stubs in the CUDA toolkit out of the way
 # or FFmpeg will link to them and fail at runtime.
-echo "Removing broken NVENC stubs from CUDA Toolkit..."
-sudo rm -f ${CUDA_PATH}/targets/x86_64-linux/lib/libnvidia-encode.so*
-sudo rm -f ${CUDA_PATH}/lib64/libnvidia-encode.so*
+# They are renamed to .bak (not deleted) so this can be undone.
+echo "Renaming broken NVENC stubs in the CUDA Toolkit to .bak..."
+for f in "${CUDA_PATH}"/targets/x86_64-linux/lib/libnvidia-encode.so* "${CUDA_PATH}"/lib64/libnvidia-encode.so*; do
+    case "$f" in *.bak) continue ;; esac
+    if [ -e "$f" ] || [ -L "$f" ]; then
+        sudo mv -f "$f" "$f.bak"
+        echo "  Renamed: $f -> $f.bak"
+    fi
+done
 
 # Clean up system headers to avoid conflicts
 sudo rm -rf /usr/local/include/ffnvcodec

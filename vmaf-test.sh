@@ -17,8 +17,11 @@ echo "/usr/local/cuda-12.8/targets/x86_64-linux/lib"
 
 #----------------------
 
-# Add CUDA stubs and local lib to ld.so.conf.d
-sudo bash -c "echo '${CUDA_PATH}/lib64/stubs/' > /etc/ld.so.conf.d/cuda-stubs.conf"
+# Add local lib to ld.so.conf.d
+# The CUDA stubs folder must not be in the system library path: stubs are empty
+# stand-ins for linking, and programs could load them instead of the real driver.
+# Earlier versions of this script added it, so remove that entry if it is there.
+sudo rm -f /etc/ld.so.conf.d/cuda-stubs.conf
 sudo bash -c "echo '/usr/local/lib' > /etc/ld.so.conf.d/vmaf-local.conf"
 sudo ldconfig
 
